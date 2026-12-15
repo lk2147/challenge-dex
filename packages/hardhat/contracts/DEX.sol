@@ -32,7 +32,12 @@ contract DEX {
     event EthToTokenSwap(address swapper, uint256 tokenOutput, uint256 ethInput);
     event TokenToEthSwap(address swapper, uint256 tokensInput, uint256 ethOutput);
     event LiquidityProvided(address liquidityProvider, uint256 liquidityMinted, uint256 ethInput, uint256 tokensInput);
-    event LiquidityRemoved(address liquidityRemover, uint256 liquidityWithdrawn, uint256 tokensOutput, uint256 ethOutput);
+    event LiquidityRemoved(
+        address liquidityRemover,
+        uint256 liquidityWithdrawn,
+        uint256 tokensOutput,
+        uint256 ethOutput
+    );
 
     ///////////////////
     /// Constructor ///
@@ -94,7 +99,7 @@ contract DEX {
         ethOutput = price(tokenInput, tokenReserve, address(this).balance);
         if (!token.transferFrom(msg.sender, address(this), tokenInput)) revert TokenTransferFailed();
 
-        (bool sent, ) = msg.sender.call{value: ethOutput}("");
+        (bool sent, ) = msg.sender.call{ value: ethOutput }("");
         if (!sent) revert EthTransferFailed(msg.sender, ethOutput);
 
         emit TokenToEthSwap(msg.sender, tokenInput, ethOutput);
@@ -106,19 +111,19 @@ contract DEX {
 
         uint256 ethReserve = address(this).balance - msg.value;
         uint256 tokenReserve = token.balanceOf(address(this));
-        tokensDeposited = (msg.value * tokenReserve / ethReserve) + 1;
+        tokensDeposited = ((msg.value * tokenReserve) / ethReserve) + 1;
 
         uint256 bal = token.balanceOf(msg.sender);
         if (bal < tokensDeposited) revert InsufficientTokenBalance(bal, tokensDeposited);
-        
+
         uint256 allow = token.allowance(msg.sender, address(this));
         if (allow < tokensDeposited) revert InsufficientTokenAllowance(allow, tokensDeposited);
 
-        uint256 liquidityMinted = msg.value * totalLiquidity / ethReserve;
+        uint256 liquidityMinted = (msg.value * totalLiquidity) / ethReserve;
         liquidity[msg.sender] += liquidityMinted;
         totalLiquidity += liquidityMinted;
         if (!token.transferFrom(msg.sender, address(this), tokensDeposited)) revert TokenTransferFailed();
-        
+
         emit LiquidityProvided(msg.sender, liquidityMinted, msg.value, tokensDeposited);
         return tokensDeposited;
     }
@@ -129,13 +134,13 @@ contract DEX {
 
         uint256 ethReserve = address(this).balance;
         uint256 tokenReserve = token.balanceOf(address(this));
-        ethAmount = amount * ethReserve / totalLiquidity;
-        tokenAmount = amount * tokenReserve / totalLiquidity;
+        ethAmount = (amount * ethReserve) / totalLiquidity;
+        tokenAmount = (amount * tokenReserve) / totalLiquidity;
 
         liquidity[msg.sender] -= amount;
         totalLiquidity -= amount;
 
-        (bool sent, ) = payable(msg.sender).call{value: ethAmount}("");
+        (bool sent, ) = payable(msg.sender).call{ value: ethAmount }("");
         if (!sent) revert EthTransferFailed(msg.sender, ethAmount);
         if (!token.transfer(msg.sender, tokenAmount)) revert TokenTransferFailed();
 
